@@ -37,7 +37,9 @@ import {
   type ToolCall,
   type ToolResultMessage,
 } from "@mariozechner/pi-ai";
+import * as piAi from "@mariozechner/pi-ai";
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
+import { readTranscript, type TranscriptHelpers } from "./transcript.ts";
 
 // =============================================================================
 // Message / Tool Conversion (same as Anthropic direct, no OAuth stealth needed)
@@ -317,26 +319,27 @@ function streamClaudeVertex(
         region,
       });
 
+      const request = readTranscript<Message, Tool>(context, piAi as TranscriptHelpers<Message, Tool>);
       const params: MessageCreateParamsStreaming = {
         model: model.id,
-        messages: convertMessages(context.messages, context.tools),
+        messages: convertMessages(request.messages, request.tools),
         max_tokens: options?.maxTokens || Math.floor(model.maxTokens / 3),
         stream: true,
       };
 
       // System prompt with prompt caching
-      if (context.systemPrompt) {
+      if (request.systemPrompt) {
         (params as any).system = [
           {
             type: "text",
-            text: sanitizeSurrogates(context.systemPrompt),
+            text: sanitizeSurrogates(request.systemPrompt),
             cache_control: { type: "ephemeral" },
           },
         ];
       }
 
-      if (context.tools && context.tools.length > 0) {
-        params.tools = convertTools(context.tools);
+      if (request.tools && request.tools.length > 0) {
+        params.tools = convertTools(request.tools);
       }
 
       // Extended thinking / reasoning
